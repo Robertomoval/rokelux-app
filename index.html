@@ -215,7 +215,9 @@ input[hidden],div[hidden]{display:none!important}.dashboard-tools{margin-top:18p
         <div id="activityRows" class="activity-list"></div>
       </div>
       <div class="panel"><h3>Productos / métodos aplicados</h3><div id="products" class="chips"></div><div class="field" style="margin-top:12px"><label for="sOtherProduct">Nombre del químico / producto (manual)</label><input id="sOtherProduct" maxlength="250" placeholder="Escribe el nombre del producto aplicado"></div></div>
-      <div class="panel"><h3>Observaciones y recomendaciones</h3><textarea id="sNotes" style="width:100%;min-height:100px;border:0;border-radius:12px;padding:12px"></textarea></div>
+      <div class="panel"><h3>Observaciones y recomendaciones</h3><textarea id="sNotes" style="width:100%;min-height:100px;border:0;border-radius:12px;padding:12px" placeholder="Observaciones y recomendaciones editables">1. Ingresar a las áreas tratadas, luego de 2 horas mínimo.
+2. Realizar el control, cada 15 días.
+3. </textarea></div>
       <div class="panel"><h3>Evidencia fotográfica</h3><input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp" multiple onchange="previewPhotos(event)"><p id="photoCount" class="note" role="status" style="margin-top:6px">Puedes añadir fotos por tandas, hasta 30 por servicio.</p><div id="photoGrid" class="photos" style="margin-top:10px"></div></div>
       <button class="btn primary" style="width:100%" onclick="saveService()">Finalizar servicio</button>
     </section>
@@ -2298,6 +2300,7 @@ const Dispatch=(()=>{
 </script>
 <script>
 let selectedServiceOrder=null;
+const SERVICE_DEFAULT_RECOMMENDATIONS='1. Ingresar a las áreas tratadas, luego de 2 horas mínimo.\n2. Realizar el control, cada 15 días.\n3. ';
 const Orders={
  async open(id){
   if(!isAdmin()&&!isTech())return;
@@ -2318,7 +2321,7 @@ const Orders={
    $('sDate').value=s?.date||new Date(order.scheduled_at).toLocaleDateString('en-CA');
    if(s?.type&&!Array.from($('sType').options).some(o=>o.value===s.type))$('sType').add(new Option(s.type,s.type));
    $('sType').value=s?.type||'Fumigación / Control de plagas y vectores';
-   $('sOtherPest').value=(s?.pests||[]).filter(x=>!pests.includes(x)).join(', ');$('sAreas').value=s?.areas||'';$('sNotes').value=s?.notes||'';$('sOtherProduct').value=s?.otherProduct||'';
+   $('sOtherPest').value=(s?.pests||[]).filter(x=>!pests.includes(x)).join(', ');$('sAreas').value=s?.areas||'';$('sNotes').value=s?(s.notes||''):SERVICE_DEFAULT_RECOMMENDATIONS;$('sOtherProduct').value=s?.otherProduct||'';
    for(const prefix of ['sp','pr'])document.querySelectorAll('input[id^="'+prefix+'"][type="checkbox"]').forEach(el=>el.checked=(prefix==='sp'?s?.pests:s?.products)?.includes(el.value)||false);
    renderActivityRows();
    document.querySelectorAll('#activityRows .activity-row').forEach(el=>{const a=s?.activity?.find(x=>x.pest===el.dataset.pest);if(a){el.querySelector('select').value=a.level;el.querySelector('input').value=a.count;}});
