@@ -1163,12 +1163,15 @@ async function saveService(){
   serviceWriteBusy=true;
   try{
     let {data,error}=await sb.from('services').insert(serviceToDb(service)).select('*').single();
-    if(error?.code==='23505')({data,error}=await sb.from('services').select('*').eq('id',service.id).single());
+    if(error&&['23505','57014'].includes(error.code)){
+      const check=await sb.from('services').select('*').eq('id',service.id).maybeSingle();
+      if(!check.error&&check.data){data=check.data;error=null;}
+    }
     if(error)throw error;
     cacheConfirmedService(data);currentPhotos=[];servicePendingId=null;$('sClient').value='';$('photoGrid').innerHTML='';
     alert('Servicio confirmado en la nube. Ahora registra las firmas del técnico y de quien recibe.');
     openCertificateSign(data.id);
-  }catch(e){alert('No se pudo confirmar el guardado: '+e.message+'. Conserva los datos y revisa la conexión o los permisos.');}
+  }catch(e){alert('No se pudo confirmar el guardado: '+(e.code==='57014'?'La base de datos tardó demasiado. Conserva el formulario y vuelve a intentar':e.message)+'. Conserva los datos y revisa la conexión o los permisos.');}
   finally{serviceWriteBusy=false;}
 }
 function clientName(id){const c=state().clients.find(x=>x.id===id);return c?c.name:"Cliente"}
@@ -2346,6 +2349,10 @@ const Orders={
    const {data:existing,error:re}=await sb.from('services').select('*').eq('dispatch_order_id',order.id).maybeSingle();if(re)throw re;
    const patch={service_date:$('sDate').value,service_type:serviceTypeValue(),areas:$('sAreas').value,pests:selected('sp'),products:selected('pr'),other_product:$('sOtherProduct').value,notes:$('sNotes').value,photos:uniqueServicePhotos([...(existing?.photos||[]),...currentPhotos]),activity:getActivityData()};
    let result=existing?await sb.from('services').update(patch).eq('id',existing.id).select('*').single():await sb.from('services').insert({...patch,id:servicePendingId,client_id:live.client_id,dispatch_order_id:live.id,created_by:uid,technician_name:live.technician_name}).select('*').single();
+   if(!existing&&result.error&&['23505','57014'].includes(result.error.code)){
+    const check=await sb.from('services').select('*').eq('id',servicePendingId).maybeSingle();
+    if(!check.error&&check.data&&check.data.dispatch_order_id===live.id)result={data:check.data,error:null};
+   }
    if(result.error?.code==='23505')throw Error('Esta orden ya tiene un servicio. Vuelve a abrirla desde Mis órdenes para continuar sin duplicarlo.');
    if(result.error)throw result.error;
    if(sessionUser?.id!==uid)return;
