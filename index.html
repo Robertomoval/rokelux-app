@@ -873,49 +873,7 @@ function generateStaffBadge(){
  const front='<article class="card"><div class="logo"><img src="'+staffBadgeLogo+'" alt="ROKELUX"></div><div class="person"><div class="photo">'+photoMarkup+'</div><div class="identity"><strong>'+esc(name)+'</strong><small>'+esc(role)+'</small></div></div><div class="fields">'+fields+'</div><div class="signature"><div></div><small>FIRMA DEL TITULAR</small></div><div class="barcode"><span>'+svg+'</span><small>'+esc(code)+'</small></div></article>';
  const back='<article class="card reverse"><div class="logo"><img src="'+staffBadgeLogo+'" alt="ROKELUX"></div><h2>IDENTIFICACIÓN ROKELUX</h2><p>Control profesional.<br>Ambientes más seguros.</p><div class="divider"></div><b class="tagline">PEST MANAGEMENT &amp; BIOSECURITY</b><div class="serial">CREDENCIAL PERSONAL<br>'+esc(code)+'</div><small class="country">ROKELUX · ECUADOR</small></article>';
  const css='@page{size:A4;margin:18mm}*{box-sizing:border-box}html,body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#f7faf7}.toolbar{font:10pt Arial;color:#27342a;margin-bottom:8mm}.sheet{display:flex;gap:12mm;align-items:flex-start;justify-content:center}.card{width:54mm;height:86mm;position:relative;overflow:hidden;border-radius:4mm;border:.25mm solid #34463a;background:linear-gradient(150deg,#111d15,#070d09 74%);color:#f7faf7;flex:none}.card:before{content:"";position:absolute;inset:0 auto 0 0;width:1.8mm;background:linear-gradient(#91ff16,#28a529)}.logo{position:absolute;top:3mm;left:4.8mm;right:2.8mm;height:10mm;background:#fff;border:.2mm solid #d1d9d2;border-radius:1mm;display:flex;align-items:center;justify-content:center;overflow:hidden}.logo img{width:99%;height:96%;object-fit:contain}.person{position:absolute;top:17.5mm;left:4.8mm;right:2.8mm;height:23mm;display:flex;gap:2.3mm}.photo{width:16.3mm;height:22.5mm;flex:none;border:.35mm dashed #91ee5a;border-radius:2mm;background:linear-gradient(145deg,#20392b,#0b1510);display:flex;align-items:center;justify-content:center;overflow:hidden;color:#c2d4c7;text-align:center;font-weight:bold;font-size:2mm;line-height:1.6}.photo img{width:100%;height:100%;object-fit:cover}.identity{min-width:0;padding-top:.7mm}.identity strong{display:block;font-weight:900;font-size:3.3mm;line-height:1.13;overflow-wrap:anywhere}.identity small{display:block;margin-top:1.6mm;color:#b9d3bf;font-size:1.8mm;line-height:1.4;font-weight:800;letter-spacing:.2mm}.fields{position:absolute;top:43mm;left:4.8mm;right:2.8mm;display:grid;grid-template-columns:1fr 1fr;gap:2.8mm 2.5mm}.field{min-width:0;border-bottom:.25mm dotted #78907b;padding-bottom:.8mm;display:flex;flex-direction:column;gap:.7mm;color:#d4ddd6;font-size:1.8mm}.field small{color:#92ba8e;font-size:1.45mm;font-weight:800;letter-spacing:.16mm}.field b{color:#fff;font-size:2mm;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.signature{position:absolute;left:4.8mm;right:2.8mm;bottom:17mm;height:10mm}.signature div{position:absolute;left:0;right:0;bottom:2mm;border-bottom:.25mm solid #a8b6aa;height:8mm}.signature small{position:absolute;bottom:-.5mm;left:0;color:#a8d980;font-size:1.5mm;font-weight:bold;letter-spacing:.2mm}.barcode{position:absolute;left:4.8mm;right:2.8mm;bottom:3mm;height:11mm;display:flex;align-items:center;justify-content:space-between;gap:1.5mm}.barcode span{width:35mm;height:8mm;background:#fff;padding:.5mm;display:flex}.barcode svg{width:100%;height:100%}.barcode small{font:1.3mm monospace;color:#e0ebe0;overflow-wrap:anywhere}.reverse h2{position:absolute;top:20mm;left:5mm;right:3mm;text-align:center;font-size:2.8mm;letter-spacing:.25mm}.reverse p{position:absolute;top:28mm;left:6mm;right:4mm;text-align:center;color:#bfcec3;font-size:2.3mm;line-height:1.7}.reverse .divider{position:absolute;top:43mm;left:5mm;right:3mm;border-top:.3mm solid #334b39}.reverse .tagline{position:absolute;top:49mm;left:5mm;right:3mm;text-align:center;color:#9add68;font-size:1.65mm;letter-spacing:.12mm}.reverse .serial{position:absolute;bottom:15mm;left:5mm;right:3mm;text-align:center;border-top:.3mm solid #334b39;padding-top:2mm;color:#d5e4d8;font:1.8mm monospace;letter-spacing:.12mm}.reverse .country{position:absolute;bottom:5mm;left:5mm;right:3mm;text-align:center;color:#83a38a;font-size:1.6mm;letter-spacing:.12mm}.toolbar small{color:#66756a}@media print{.toolbar{display:none}}';
- const doc='<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Carnet ROKELUX</title><style>'+css+'</style></head><body><div class="toolbar">Carnet vertical · Frente y reverso · Imprimir al 100 % y recortar por el borde.</div><main class="sheet">'+front+back+'</main><script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script>
-<script>
-function canEditMasterCertificate(){
- return isAdmin()&&String(sessionUser?.username||'').toLowerCase()==='administracion@rokeluxec.com';
-}
-let masterCertEdit=null,masterCertBusy=false;
-function installMasterCertificateEditor(){
- const d=document.createElement('dialog');d.id='masterCertEditor';
- d.style.cssText='width:min(680px,94vw);max-height:90vh;overflow:auto;background:#142019;color:white;border:1px solid #456;border-radius:16px;padding:20px';
- d.innerHTML='<h2>Modificar certificado</h2><p>La corrección quedará registrada. Las firmas se conservan. Los PDF enviados anteriormente no cambian.</p><form id="masterCertForm"><div class="field"><label>Fecha</label><input id="mcDate" type="date" required></div><div class="field"><label>Tipo de servicio</label><input id="mcType" required></div><div class="field"><label>Áreas tratadas</label><textarea id="mcAreas"></textarea></div><div class="field"><label>Plagas o vectores tratados (separados por coma)</label><textarea id="mcPests"></textarea></div><div class="field"><label>Productos (separados por coma)</label><textarea id="mcProducts"></textarea></div><div class="field"><label>Otro producto</label><input id="mcOther"></div><div class="field"><label>Observaciones y recomendaciones</label><textarea id="mcNotes" rows="5"></textarea></div><div class="field"><label>Motivo de la corrección</label><textarea id="mcReason" required minlength="3" maxlength="1000"></textarea></div><p id="mcStatus" role="status"></p><div class="actions"><button type="submit" class="btn primary">Guardar corrección</button><button type="button" class="btn secondary" id="mcCancel">Cancelar</button></div></form>';
- document.body.append(d);$('mcCancel').onclick=()=>{if(!masterCertBusy)d.close()};d.addEventListener('cancel',e=>{if(masterCertBusy)e.preventDefault()});
- $('masterCertForm').onsubmit=saveMasterCertificateEdit;
-}
-async function openMasterCertificateEdit(id){
- if(!canEditMasterCertificate()||masterCertBusy)return;
- masterCertBusy=true;
- try{
-  const {data,error}=await sb.rpc('rokelux_master_certificate_edit',{p_service:id});if(error)throw error;
-  if(!canEditMasterCertificate())return;
-  masterCertEdit={id,original:data};
-  $('mcDate').value=data.service_date||'';$('mcType').value=data.service_type||'';$('mcAreas').value=data.areas||'';
-  $('mcPests').value=(data.pests||[]).join(', ');$('mcProducts').value=(data.products||[]).join(', ');
-  $('mcOther').value=data.other_product||'';$('mcNotes').value=data.notes||'';$('mcReason').value='';$('mcStatus').textContent='';
-  $('masterCertEditor').showModal();
- }catch(e){alert('No se pudo abrir la corrección: '+e.message);}finally{masterCertBusy=false;}
-}
-async function saveMasterCertificateEdit(e){
- e.preventDefault();if(!canEditMasterCertificate()||!masterCertEdit||masterCertBusy)return;
- const {id,original}=masterCertEdit,split=s=>[...new Set(s.split(',').map(x=>x.trim()).filter(Boolean))];
- const pests=split($('mcPests').value),changes={service_date:$('mcDate').value,service_type:$('mcType').value.trim(),areas:$('mcAreas').value,
- pests,products:split($('mcProducts').value),other_product:$('mcOther').value||null,notes:$('mcNotes').value||null};
- changes.activity=(original.activity||[]).filter(a=>pests.includes(a.pest));
- masterCertBusy=true;$('mcStatus').textContent='Guardando corrección…';
- try{
-  const r=await sb.rpc('rokelux_master_certificate_edit',{p_service:id,p_expected:original,p_changes:changes,p_reason:$('mcReason').value.trim()});if(r.error)throw r.error;
-  const fresh=await sb.from('services').select('*').eq('id',id).single();
-  if(fresh.error){$('mcStatus').textContent='Corrección guardada. Actualiza la app para verla.';return;}
-  cacheConfirmedService(fresh.data);$('masterCertEditor').close();masterCertEdit=null;alert('Corrección guardada. El certificado y la vista del informe reflejarán los datos actualizados. No se envió otro correo.');
- }catch(err){$('mcStatus').textContent='No se pudo confirmar: '+err.message+'. Conserva los datos.';}finally{masterCertBusy=false;}
-}
-document.addEventListener('DOMContentLoaded',installMasterCertificateEditor);
-</script>
-</body></html>';
+ const doc='<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Carnet ROKELUX</title><style>'+css+'</style></head><body><div class="toolbar">Carnet vertical · Frente y reverso · Imprimir al 100 % y recortar por el borde.</div><main class="sheet">'+front+back+'</main><script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>';
  w.document.open();w.document.write(doc);w.document.close();
 }
 function initStaffBadge(){
@@ -15904,5 +15862,47 @@ const StockMinimum=(()=>{
  };
 })();
 
+</script>
+
+<script>
+function canEditMasterCertificate(){
+ return isAdmin()&&String(sessionUser?.username||'').toLowerCase()==='administracion@rokeluxec.com';
+}
+let masterCertEdit=null,masterCertBusy=false;
+function installMasterCertificateEditor(){
+ const d=document.createElement('dialog');d.id='masterCertEditor';
+ d.style.cssText='width:min(680px,94vw);max-height:90vh;overflow:auto;background:#142019;color:white;border:1px solid #456;border-radius:16px;padding:20px';
+ d.innerHTML='<h2>Modificar certificado</h2><p>La corrección quedará registrada. Las firmas se conservan. Los PDF enviados anteriormente no cambian.</p><form id="masterCertForm"><div class="field"><label>Fecha</label><input id="mcDate" type="date" required></div><div class="field"><label>Tipo de servicio</label><input id="mcType" required></div><div class="field"><label>Áreas tratadas</label><textarea id="mcAreas"></textarea></div><div class="field"><label>Plagas o vectores tratados (separados por coma)</label><textarea id="mcPests"></textarea></div><div class="field"><label>Productos (separados por coma)</label><textarea id="mcProducts"></textarea></div><div class="field"><label>Otro producto</label><input id="mcOther"></div><div class="field"><label>Observaciones y recomendaciones</label><textarea id="mcNotes" rows="5"></textarea></div><div class="field"><label>Motivo de la corrección</label><textarea id="mcReason" required minlength="3" maxlength="1000"></textarea></div><p id="mcStatus" role="status"></p><div class="actions"><button type="submit" class="btn primary">Guardar corrección</button><button type="button" class="btn secondary" id="mcCancel">Cancelar</button></div></form>';
+ document.body.append(d);$('mcCancel').onclick=()=>{if(!masterCertBusy)d.close()};d.addEventListener('cancel',e=>{if(masterCertBusy)e.preventDefault()});
+ $('masterCertForm').onsubmit=saveMasterCertificateEdit;
+}
+async function openMasterCertificateEdit(id){
+ if(!canEditMasterCertificate()||masterCertBusy)return;
+ masterCertBusy=true;
+ try{
+  const {data,error}=await sb.rpc('rokelux_master_certificate_edit',{p_service:id});if(error)throw error;
+  if(!canEditMasterCertificate())return;
+  masterCertEdit={id,original:data};
+  $('mcDate').value=data.service_date||'';$('mcType').value=data.service_type||'';$('mcAreas').value=data.areas||'';
+  $('mcPests').value=(data.pests||[]).join(', ');$('mcProducts').value=(data.products||[]).join(', ');
+  $('mcOther').value=data.other_product||'';$('mcNotes').value=data.notes||'';$('mcReason').value='';$('mcStatus').textContent='';
+  $('masterCertEditor').showModal();
+ }catch(e){alert('No se pudo abrir la corrección: '+e.message);}finally{masterCertBusy=false;}
+}
+async function saveMasterCertificateEdit(e){
+ e.preventDefault();if(!canEditMasterCertificate()||!masterCertEdit||masterCertBusy)return;
+ const {id,original}=masterCertEdit,split=s=>[...new Set(s.split(',').map(x=>x.trim()).filter(Boolean))];
+ const pests=split($('mcPests').value),changes={service_date:$('mcDate').value,service_type:$('mcType').value.trim(),areas:$('mcAreas').value,
+ pests,products:split($('mcProducts').value),other_product:$('mcOther').value||null,notes:$('mcNotes').value||null};
+ changes.activity=(original.activity||[]).filter(a=>pests.includes(a.pest));
+ masterCertBusy=true;$('mcStatus').textContent='Guardando corrección…';
+ try{
+  const r=await sb.rpc('rokelux_master_certificate_edit',{p_service:id,p_expected:original,p_changes:changes,p_reason:$('mcReason').value.trim()});if(r.error)throw r.error;
+  const fresh=await sb.from('services').select('*').eq('id',id).single();
+  if(fresh.error){$('mcStatus').textContent='Corrección guardada. Actualiza la app para verla.';return;}
+  cacheConfirmedService(fresh.data);$('masterCertEditor').close();masterCertEdit=null;alert('Corrección guardada. El certificado y la vista del informe reflejarán los datos actualizados. No se envió otro correo.');
+ }catch(err){$('mcStatus').textContent='No se pudo confirmar: '+err.message+'. Conserva los datos.';}finally{masterCertBusy=false;}
+}
+document.addEventListener('DOMContentLoaded',installMasterCertificateEditor);
 </script>
 </body></html>
