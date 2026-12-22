@@ -746,7 +746,8 @@ async function qTable(table,from=0,limit=25){
  }
  return data||[];
 }
-let serviceBackfillGeneration=0;
+let serviceBackfillGeneration=0,pendingServiceHistory=null;
+function loadPendingServiceHistory(){const h=pendingServiceHistory;if(!h||h.userId!==sessionUser?.id)return;pendingServiceHistory=null;void loadOlderServices(h.userId,h.from,h.generation);}
 async function loadOlderServices(userId,from,generation){
  const pageSize=25;
  while(sessionUser?.id===userId&&generation===serviceBackfillGeneration){
@@ -764,18 +765,18 @@ async function loadOlderServices(userId,from,generation){
   await new Promise(resolve=>setTimeout(resolve,40));
  }
 }
-async function loadCloudState(){
+async function loadCloudState(options={}){
   const loadingUser=sessionUser?.id; if(!loadingUser)return;
   const serviceGeneration=++serviceBackfillGeneration;
   quoteBackupBeforeLoad();
-  const [clients,inspections,services,quotes,invoices,stations,maps,requests,profiles]=await Promise.all([qTable('clients'),qTable('inspections'),qTable('services',0,8),readQuotesCloud(),qTable('invoices'),qTable('stations'),qTable('station_maps'),qTable('requests'),qTable('profiles')]);
+  const [clients,inspections,services,quotes,invoices,stations,maps,requests,profiles]=await Promise.all([qTable('clients'),qTable('inspections'),qTable('services',0,8),readQuotesCloud(),qTable('invoices'),qTable('stations'),options.deferMaps?Promise.resolve(null):qTable('station_maps'),qTable('requests'),qTable('profiles')]);
   let warrantyCertificates=[];try{const cached=JSON.parse(readAppData()||"{}");if(cached.cacheUserId===sessionUser.id&&cached.cacheRole===sessionUser.role)warrantyCertificates=cached.warrantyCertificates||[]}catch(_){}
   const d={cacheUserId:sessionUser.id,cacheRole:sessionUser.role,warrantyCertificates,
     clients:clients.map(c=>({id:c.id,name:c.name,doc:c.doc||"",phone:c.phone||"",address:c.address||"",email:c.email||"",latitude:c.latitude??null,longitude:c.longitude??null,active:c.active!==false})),
-    inspections:inspections.map(inspectionFromDb),services:services.map(serviceFromDb),quotes:quoteMergeBackup(quotes.map(quoteFromDb)),invoices:invoices.map(invoiceFromDb),stations:stations.map(stationFromDb),stationMaps:maps.map(mapFromDb),requests:requests.map(requestFromDb),
+    inspections:inspections.map(inspectionFromDb),services:services.map(serviceFromDb),quotes:quoteMergeBackup(quotes.map(quoteFromDb)),invoices:invoices.map(invoiceFromDb),stations:stations.map(stationFromDb),stationMaps:maps?maps.map(mapFromDb):(state().stationMaps||[]),requests:requests.map(requestFromDb),
     users:profiles.map(p=>({id:p.user_id,name:p.full_name||"Usuario",username:p.email||"",role:p.role,clientId:p.client_id||null,active:p.active!==false}))
   };
-  if(sessionUser?.id!==loadingUser)return;writeAppData(JSON.stringify(d));cloudReady=true;renderAll();void loadOlderServices(loadingUser,services.length,serviceGeneration);return d;
+  if(sessionUser?.id!==loadingUser)return;writeAppData(JSON.stringify(d));cloudReady=true;renderAll();pendingServiceHistory={userId:loadingUser,from:services.length,generation:serviceGeneration};if(['history','certificates','certificateSign','serviceReports','reports','clientDocs'].includes(document.querySelector('.screen.active')?.id))loadPendingServiceHistory();return d;
 }
 async function syncCollection(table,rows,canDelete=false){
   const {error:upErr}=rows.length?await sb.from(table).upsert(rows,{onConflict:'id'}):{error:null};if(upErr){console.warn('sync',table,upErr.message);return}
@@ -997,6 +998,7 @@ function initDemo(){
   save(d);
 }
 function go(id){
+  if(['history','certificates','certificateSign','serviceReports','reports','clientDocs'].includes(id))loadPendingServiceHistory();
   if(isTech()&&id==='service'&&!selectedServiceOrder){alert('Abre una orden desde Mis órdenes para registrar el servicio.');return;}
   if(id==='service'&&!selectedServiceOrder){$('sClient').disabled=false;$('serviceOrderInfo').textContent='';}
 
@@ -15870,13 +15872,13 @@ const StockMinimum=(()=>{
  function finish(profile){if(sessionUser?.id!==profile.id)return;booting=false;document.removeEventListener('click',guard,true);document.removeEventListener('submit',guardSubmit,true);for(const [el,disabled] of previousInputs)if(el.isConnected)el.disabled=disabled;previousInputs=[];const el=$('cloudBootstrapNotice');if(cloudReady){el?.remove();void OfflineStart.sync();void DraftQueue.sync();}else if(el)el.textContent='Se muestra la última copia de este usuario. Actualiza desde la nube antes de continuar con cambios.';}
  function guard(event){if(!booting)return;const button=event.target.closest?.('button');if(!button)return;const action=button.getAttribute('onclick')||'';if(button.matches('.nav')||/\bgo\s*\(/.test(action)||/\blogout\s*\(/.test(action))return;event.preventDefault();event.stopImmediatePropagation();}
  function guardSubmit(event){if(!booting)return;event.preventDefault();event.stopImmediatePropagation();}
- function openSaved(profile){if(!cachedFor(profile))return false;sessionUser=profile;cloudReady=false;const overlay=loginOverlay();if(overlay)overlay.style.display='none';applyRole();renderAll();booting=true;previousInputs=[...document.querySelectorAll('main input,main textarea,main select')].map(el=>[el,el.disabled]);for(const [el] of previousInputs)el.disabled=true;document.addEventListener('click',guard,true);document.addEventListener('submit',guardSubmit,true);banner('Bienvenido, '+(profile.name||'ROKELUX')+'. Actualizando información para habilitar cambios…');void loadCloudState().catch(error=>{if(sessionUser?.id===profile.id){banner('No se pudo actualizar la nube. Se conserva la copia de este usuario. '+(error.message||''));}}).finally(()=>finish(profile));return true;}
+ function openSaved(profile){if(!cachedFor(profile)){writeAppData(JSON.stringify({cacheUserId:profile.id,cacheRole:profile.role,clients:[],services:[],inspections:[],quotes:[],invoices:[],stations:[],stationMaps:[],requests:[],users:[],warrantyCertificates:[]}));}sessionUser=profile;cloudReady=false;const overlay=loginOverlay();if(overlay)overlay.style.display='none';applyRole();renderAll();booting=true;previousInputs=[];document.addEventListener('click',guard,true);document.addEventListener('submit',guardSubmit,true);banner('Bienvenido, '+(profile.name||'ROKELUX')+'. Actualizando información para habilitar cambios…');setTimeout(()=>{void loadCloudState({deferMaps:true}).then(()=>{if(sessionUser?.id===profile.id){finish(profile);renderAll();}}).catch(error=>{if(sessionUser?.id===profile.id){banner('No se pudo actualizar la nube. Reintenta para habilitar cambios.');const retry=document.createElement('button');retry.textContent='Reintentar';retry.style.marginLeft='10px';retry.onclick=()=>{retry.remove();banner('Actualizando información…');void loadCloudState({deferMaps:true}).then(()=>{finish(profile);renderAll();}).catch(e=>{banner('No se pudo actualizar. ');const link=document.createElement('button');link.textContent='Reintentar';link.onclick=()=>{link.remove();retry.click();};$('cloudBootstrapNotice').append(link);});};$('cloudBootstrapNotice').append(retry);}});},0);return true;}
  const oldLogin=login;
  login=async function(){
   if(recoveryMode)return oldLogin.apply(this,arguments);
   const email=$('loginUser').value.trim(),password=$('loginPass').value,btn=$('loginBtn'),status=$('loginStatus');if(!email||!password)return alert('Ingresa correo y contraseña.');
   btn.disabled=true;status.textContent='Verificando acceso…';
-  try{const {data,error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;const profile=await fetchMyProfile(data.user);if(openSaved(profile)){status.textContent='';return;}sessionUser=profile;status.textContent='Cargando información…';await loadCloudState();if(sessionUser?.id!==profile.id)return;$('loginOverlay').style.display='none';applyRole();renderAll();status.textContent='';}
+  try{const {data,error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;const profile=await fetchMyProfile(data.user);if(openSaved(profile)){status.textContent='';return;}sessionUser=profile;status.textContent='Cargando información…';await loadCloudState({deferMaps:true});if(sessionUser?.id!==profile.id)return;$('loginOverlay').style.display='none';applyRole();renderAll();status.textContent='';}
   catch(err){sessionUser=null;cloudReady=false;writeAppData('{}');await sb.auth.signOut({scope:'local'});status.textContent='';alert('No se pudo ingresar: '+(err.message||err));}
   finally{btn.disabled=false;}
  };
@@ -15884,7 +15886,7 @@ const StockMinimum=(()=>{
  restoreSession=async function(){
   if(!navigator.onLine||recoveryMode||recoveryLinkError)return oldRestore.apply(this,arguments);
   let result;try{result=await sb.auth.getSession();}catch{return oldRestore.apply(this,arguments);}const session=result?.data?.session;if(!session)return;
-  try{const profile=await fetchMyProfile(session.user);if(openSaved(profile))return;sessionUser=profile;await loadCloudState();if(sessionUser?.id!==profile.id)return;if(loginOverlay())loginOverlay().style.display='none';applyRole();renderAll();}
+  try{const profile=await fetchMyProfile(session.user);if(openSaved(profile))return;sessionUser=profile;await loadCloudState({deferMaps:true});if(sessionUser?.id!==profile.id)return;if(loginOverlay())loginOverlay().style.display='none';applyRole();renderAll();}
   catch(e){await sb.auth.signOut({scope:'local'});sessionUser=null;cloudReady=false;if(loginOverlay())loginOverlay().style.display='grid';$('loginStatus').textContent='No se pudo cargar la información: '+(e.message||e);}
  };
 })();
