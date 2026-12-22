@@ -205,7 +205,7 @@ input[hidden],div[hidden]{display:none!important}.dashboard-tools{margin-top:18p
       <div class="section-title"><h2>Registro de servicio</h2><span class="tag">Trabajo</span></div>
       <div class="panel">
         <div class="field"><label>Cliente</label><select id="sClient"></select></div>
-        <div class="cols"><div class="field"><label>Fecha</label><input id="sDate" type="date"></div><div class="field"><label>Tipo de servicio</label><select id="sType"><option>Fumigación / Control de plagas y vectores</option><option>Desratización</option><option>Desinfección</option><option>Control de murciélagos</option><option>Inspección</option></select></div></div>
+        <div class="cols"><div class="field"><label>Fecha</label><input id="sDate" type="date"></div><div class="field"><label>Tipo de servicio</label><select id="sType"><option>Fumigación / Control de plagas y vectores</option><option>Desratización</option><option>Desinfección</option><option>Control de murciélagos</option><option>Inspección</option><option value="__manual">Escribir manualmente…</option></select><input id="sTypeManual" hidden maxlength="250" placeholder="Escribe el tipo de servicio" aria-label="Tipo de servicio manual"></div></div>
         <p id="serviceOrderInfo" role="status"></p><div class="field"><label>Áreas intervenidas</label><input id="sAreas" placeholder="Ej. cocina, bodega, perímetro exterior"></div>
       </div>
       <div class="panel"><h3>Plagas o vectores tratados</h3><div id="servicePests" class="chips"></div><div class="field"><label for="sOtherPest">Nombre de otra plaga (manual)</label><input id="sOtherPest" maxlength="150" oninput="renderActivityRows()" placeholder="Escribe la plaga tratada"></div></div>
@@ -1159,7 +1159,7 @@ async function saveService(){
   if(!$('sClient').value)return alert('Selecciona un cliente.');
   if(!navigator.onLine)return alert('Necesitas conexión para guardar el servicio en la nube. Conserva este formulario abierto.');
   if(!servicePendingId||servicePendingOwner!==sessionUser.id){servicePendingId=crypto.randomUUID();servicePendingOwner=sessionUser.id;}
-  const service={id:servicePendingId,clientId:$('sClient').value,date:$('sDate').value||new Date().toISOString().slice(0,10),type:$('sType').value,areas:$('sAreas').value,pests:selected('sp'),products:selected('pr'),otherProduct:$('sOtherProduct').value,notes:$('sNotes').value,photos:[...currentPhotos],activity:getActivityData(),createdBy:sessionUser.id,technicianName:sessionUser.name};
+  const service={id:servicePendingId,clientId:$('sClient').value,date:$('sDate').value||new Date().toISOString().slice(0,10),type:serviceTypeValue(),areas:$('sAreas').value,pests:selected('sp'),products:selected('pr'),otherProduct:$('sOtherProduct').value,notes:$('sNotes').value,photos:[...currentPhotos],activity:getActivityData(),createdBy:sessionUser.id,technicianName:sessionUser.name};
   serviceWriteBusy=true;
   try{
     let {data,error}=await sb.from('services').insert(serviceToDb(service)).select('*').single();
@@ -2299,6 +2299,9 @@ const Dispatch=(()=>{
 
 </script>
 <script>
+function serviceTypeValue(){return $('sType').value==='__manual'?$('sTypeManual').value.trim():$('sType').value;}
+function toggleManualServiceType(){const manual=$('sType').value==='__manual';$('sTypeManual').hidden=!manual;if(manual)$('sTypeManual').focus();}
+document.addEventListener('DOMContentLoaded',()=>{$('sType').addEventListener('change',toggleManualServiceType);toggleManualServiceType();});
 let selectedServiceOrder=null;
 const SERVICE_DEFAULT_RECOMMENDATIONS='1. Ingresar a las áreas tratadas, luego de 2 horas mínimo.\n2. Realizar el control, cada 15 días.\n3. ';
 const Orders={
@@ -2320,7 +2323,7 @@ const Orders={
    $('sClient').value=order.client_id;$('sClient').disabled=true;
    $('sDate').value=s?.date||new Date(order.scheduled_at).toLocaleDateString('en-CA');
    if(s?.type&&!Array.from($('sType').options).some(o=>o.value===s.type))$('sType').add(new Option(s.type,s.type));
-   $('sType').value=s?.type||'Fumigación / Control de plagas y vectores';
+   $('sType').value=s?.type||'Fumigación / Control de plagas y vectores';$('sTypeManual').hidden=true;$('sTypeManual').value='';
    $('sOtherPest').value=(s?.pests||[]).filter(x=>!pests.includes(x)).join(', ');$('sAreas').value=s?.areas||'';$('sNotes').value=s?(s.notes||''):SERVICE_DEFAULT_RECOMMENDATIONS;$('sOtherProduct').value=s?.otherProduct||'';
    for(const prefix of ['sp','pr'])document.querySelectorAll('input[id^="'+prefix+'"][type="checkbox"]').forEach(el=>el.checked=(prefix==='sp'?s?.pests:s?.products)?.includes(el.value)||false);
    renderActivityRows();
@@ -2341,7 +2344,7 @@ const Orders={
    const {data:live,error:oe}=await sb.from('rokelux_dispatch').select('*').eq('id',order.id).single();if(oe)throw oe;
    if(live.status==='cancelled'||(isTech()&&live.technician_id!==uid))throw Error('La orden ya no está disponible para tu usuario.');
    const {data:existing,error:re}=await sb.from('services').select('*').eq('dispatch_order_id',order.id).maybeSingle();if(re)throw re;
-   const patch={service_date:$('sDate').value,service_type:$('sType').value,areas:$('sAreas').value,pests:selected('sp'),products:selected('pr'),other_product:$('sOtherProduct').value,notes:$('sNotes').value,photos:uniqueServicePhotos([...(existing?.photos||[]),...currentPhotos]),activity:getActivityData()};
+   const patch={service_date:$('sDate').value,service_type:serviceTypeValue(),areas:$('sAreas').value,pests:selected('sp'),products:selected('pr'),other_product:$('sOtherProduct').value,notes:$('sNotes').value,photos:uniqueServicePhotos([...(existing?.photos||[]),...currentPhotos]),activity:getActivityData()};
    let result=existing?await sb.from('services').update(patch).eq('id',existing.id).select('*').single():await sb.from('services').insert({...patch,id:servicePendingId,client_id:live.client_id,dispatch_order_id:live.id,created_by:uid,technician_name:live.technician_name}).select('*').single();
    if(result.error?.code==='23505')throw Error('Esta orden ya tiene un servicio. Vuelve a abrirla desde Mis órdenes para continuar sin duplicarlo.');
    if(result.error)throw result.error;
@@ -14989,7 +14992,7 @@ const FieldDrafts = (() => {
   const prefix='field-draft-v1:';
   let chain=Promise.resolve(),pending=0,capturing=0,restoring=false,failed=false;
   const formIds=new Map(),captureSeq=new Map();
-  const fields=['sClient','sDate','sType','sAreas','sNotes','sOtherProduct','sOtherPest'];
+  const fields=['sClient','sDate','sType','sTypeManual','sAreas','sNotes','sOtherProduct','sOtherPest'];
   const signatureFields=['sigTechName','sigClientName','sigClientRole','sigSupervisorName','sigSupervisorRole','sigSupervisorDate','sigMedicalName','sigMedicalRole','sigMedicalDate'];
   const signatureKeys=['tech','client','supervisor','medical'];
   const key=(uid,kind,id)=>prefix+uid+':'+kind+':'+id;
