@@ -910,7 +910,7 @@ async function saveMasterCertificateEdit(e){
   const r=await sb.rpc('rokelux_master_certificate_edit',{p_service:id,p_expected:original,p_changes:changes,p_reason:$('mcReason').value.trim()});if(r.error)throw r.error;
   const fresh=await sb.from('services').select('*').eq('id',id).single();
   if(fresh.error){$('mcStatus').textContent='Corrección guardada. Actualiza la app para verla.';return;}
-  cacheConfirmedService(fresh.data);$('masterCertEditor').close();masterCertEdit=null;alert('Corrección guardada. Puedes abrir el PDF actualizado. No se envió otro correo.');
+  cacheConfirmedService(fresh.data);$('masterCertEditor').close();masterCertEdit=null;alert('Corrección guardada. El certificado y la vista del informe reflejarán los datos actualizados. No se envió otro correo.');
  }catch(err){$('mcStatus').textContent='No se pudo confirmar: '+err.message+'. Conserva los datos.';}finally{masterCertBusy=false;}
 }
 document.addEventListener('DOMContentLoaded',installMasterCertificateEditor);
@@ -15637,8 +15637,21 @@ const ReportEvidence=(()=>{
    if(sessionUser?.id!==owner)throw Error('La sesión cambió. Vuelve a abrir el informe.');
    data={...data,source:'current',snapshot:{...data.snapshot,station_map:mapResult.data,stations:stationResult.data||[],stations_captured_at:new Date().toISOString()}};
   }
-  const evidence=normalize(data,id);
+  // Keep the archived station evidence and signatures, while displaying corrected service fields.
+  let corrected=false;
   if(data?.source==='archive'){
+   const fields='id,client_id,service_date,service_type,areas,pests,products,other_product,notes,activity';
+   const current=await sb.from('services').select(fields).eq('id',id).single();
+   if(current.error)throw Error('No se pudieron comprobar las correcciones del servicio: '+current.error.message);
+   if(sessionUser?.id!==owner||current.data.client_id!==data.snapshot.service.client_id)throw Error('El servicio o la sesión cambió.');
+   const keys=fields.split(',').slice(2);
+   const stable=x=>Array.isArray(x)?x.map(stable):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,stable(x[k])])):x;
+   corrected=keys.some(k=>JSON.stringify(stable(current.data[k]??null))!==JSON.stringify(stable(data.snapshot.service[k]??null)));
+   if(corrected)data={...data,snapshot:{...data.snapshot,service:{...data.snapshot.service,...current.data}}};
+  }
+  const evidence=normalize(data,id);
+  if(corrected){evidence.notice='DATOS DEL SERVICIO ACTUALIZADOS. El mapa, las estaciones y las firmas corresponden a la copia histórica conservada. El PDF enviado anteriormente permanece archivado.';evidence.validationToken=null;}
+  if(data?.source==='archive'&&!corrected){
    try{const v=await sb.rpc('rokelux_document_validation_token',{p_service:id,p_kind:'informe'});if(!v.error&&typeof v.data==='string')evidence.validationToken=v.data;}catch{}
   }
   return evidence;
