@@ -27,8 +27,8 @@
     const input=event.target,files=Array.from(input.files||[]);input.value='';
     if(busy||reading||!files.length)return;
     if(images.length+files.length>3||files.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type))||
-      images.reduce((n,i)=>n+Math.floor(i.content.replace(/=+$/,'').length*3/4),0)+files.reduce((n,f)=>n+f.size,0)>2097152){
-      status('Adjunta hasta 3 imágenes JPG, PNG o WebP, con un máximo total de 2 MB.');return;
+      images.reduce((n,i)=>n+Math.floor(i.content.replace(/=+$/,'').length*3/4),0)+files.reduce((n,f)=>n+f.size,0)>3145728){
+      status('Adjunta hasta 3 imágenes JPG, PNG o WebP, con un máximo total de 3 MB.');return;
     }
     reading=true;
     try{
@@ -89,7 +89,7 @@
     section.innerHTML='<div class="section-title"><h2>Correos a clientes</h2><span class="muted">Administrador master</span></div><div class="panel"><p>Redacta un mensaje para todos los clientes activos con correo registrado. Cada cliente recibe su propio correo.</p><label>Asunto<input id="campaignSubject" maxlength="180" placeholder="Ej. Saludo de Navidad"></label><label>Mensaje<textarea id="campaignBody" rows="10" maxlength="20000" placeholder="Escribe aquí tu mensaje"></textarea></label><div class="actions"><button class="btn ghost" id="campaignPreview">Revisar destinatarios</button><button class="btn" id="campaignSend" disabled>Enviar a todos</button></div><p id="campaignStatus" role="status"></p><p id="campaignCount"></p><details><summary>Destinatarios</summary><ul id="campaignRecipients"></ul></details></div><div class="panel" style="margin-top:16px"><h3>Historial de envíos</h3><button class="btn ghost" id="campaignRefresh">Actualizar estado</button><div id="campaignHistory"></div></div><button class="btn ghost" id="campaignBack">Volver a configuración</button>';
     settings.after(section);
     const attachments=document.createElement('div');
-    attachments.innerHTML='<label>Adjuntar imágenes<input id="campaignFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><p class="muted">Hasta 3 imágenes JPG, PNG o WebP, 2 MB en total.</p><div id="campaignImages"></div>';
+    attachments.innerHTML='<label>Adjuntar imágenes<input id="campaignFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><p class="muted">Hasta 3 imágenes JPG, PNG o WebP, 3 MB en total.</p><div id="campaignImages"></div>';
     el('campaignBody').parentElement.after(attachments);el('campaignFiles').onchange=addImages;
     el('campaignPreview').onclick=showPreview;el('campaignSend').onclick=send;el('campaignRefresh').onclick=historyLoad;el('campaignBack').onclick=()=>go('settings');sync();
   });
